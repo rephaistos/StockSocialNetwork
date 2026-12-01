@@ -8,7 +8,7 @@ import java.sql.SQLException;
 
 public class AuthService {
 
-    public boolean Login(String email, String password) throws SQLException {
+    public int Login(String email, String password) throws SQLException {
 
         String sql = "SELECT AccountID FROM Login WHERE Email = ? AND Password = ?";
         try (Connection conn = Database.connect();
@@ -20,9 +20,9 @@ public class AuthService {
             try (ResultSet rs = stmt.executeQuery()) {
                 if(rs.next()){
                     int accountID = rs.getInt("AccountID");
-                    return true;
+                    return accountID;
                 }
-                return false;
+                return -1;
             }
         }
     }

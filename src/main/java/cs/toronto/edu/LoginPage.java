@@ -22,7 +22,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
-public class LoginFrame {
+public class LoginPage {
 
     public static void main(String[] args) {
 
@@ -88,10 +88,13 @@ public class LoginFrame {
                 AuthService authService = new AuthService();
 
                 try {
-                    boolean success = authService.Login(email, new String(password));
+                    int accountID = authService.Login(email, new String(password));
 
-                    if (success) {
+                    if (accountID != -1) {
                         JOptionPane.showMessageDialog(frame, "Login successful!");
+                        frame.dispose();
+                        MainPage.mainPage(accountID);
+                        //Create new page to Main
                     }
                     else {
                         JOptionPane.showMessageDialog(frame, "Invalid email or password.");
@@ -123,7 +126,7 @@ public class LoginFrame {
                 @Override
                 public void mouseClicked(MouseEvent e) {
                     frame.dispose();
-                    RegisterFrame.main(new String[0]);
+                    RegisterPage.main(new String[0]);
                 }
             });
 

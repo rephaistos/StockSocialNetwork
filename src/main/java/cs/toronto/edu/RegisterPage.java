@@ -22,7 +22,7 @@
     import javax.swing.SwingConstants;
     import javax.swing.SwingUtilities;
 
-    public class RegisterFrame {
+    public class RegisterPage {
 
         public static void main(String[] args) {
 
@@ -93,6 +93,12 @@
                         return;
                     }
 
+                    if (!username.matches("[a-zA-Z]+")) {
+                        JOptionPane.showMessageDialog(frame,
+                            "Username can only contain letters.");
+                        return;
+                    }
+
                     AuthService authService = new AuthService();
 
                     try {
@@ -130,7 +136,7 @@
                     @Override
                     public void mouseClicked(MouseEvent e) {
                         frame.dispose();
-                        LoginFrame.main(new String[0]);
+                        LoginPage.main(new String[0]);
                     }
                 });
 
