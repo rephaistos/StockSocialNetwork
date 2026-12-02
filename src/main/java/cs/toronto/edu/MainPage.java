@@ -32,7 +32,14 @@ public class MainPage {
                 FriendsPage.friendsPage(accountID);
             });
 
-            frame.add(label,BorderLayout.CENTER);
+            JButton stockListButton = new JButton("Stock Lists");
+            stockListButton.addActionListener(e->{
+                frame.dispose();
+                StockListPage.stockListPage(accountID);
+            });
+
+            frame.add(label,BorderLayout.NORTH);
+            frame.add(stockListButton, BorderLayout.CENTER);
             frame.add(friendsButton, BorderLayout.SOUTH);
             frame.setVisible(true);
         });

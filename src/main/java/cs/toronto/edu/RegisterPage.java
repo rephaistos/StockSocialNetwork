@@ -86,16 +86,12 @@
                     char[] password = passwordField.getPassword();
 
                     if (email.isEmpty() || password.length == 0 || username.isEmpty()) {
-                        JOptionPane.showMessageDialog(
-                            frame,
-                            "Please enter your email, password and username"
-                        );
+                        JOptionPane.showMessageDialog(frame, "Please enter your email, password and username");
                         return;
                     }
 
                     if (!username.matches("[a-zA-Z]+")) {
-                        JOptionPane.showMessageDialog(frame,
-                            "Username can only contain letters.");
+                        JOptionPane.showMessageDialog(frame, "Username can only contain letters.");
                         return;
                     }
 
