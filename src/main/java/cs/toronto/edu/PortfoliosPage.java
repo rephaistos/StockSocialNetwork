@@ -94,7 +94,10 @@ public class PortfoliosPage {
     private static void create_portfolio(int account_id, String name) {
         String sql_insert = "INSERT INTO portfolio (cash, name, accountid) VALUES (?, ?, ?) RETURNING portfolioid;";
 
-        if (name.isEmpty()) return;
+        if (name.isEmpty()) {
+            JOptionPane.showMessageDialog(frame, "You must enter a name for your portfolio");
+            return;
+        }
 
         try (Connection connection = DatabaseUtil.connect()) {
 
@@ -239,7 +242,7 @@ public class PortfoliosPage {
 
     private static JDialog new_dialog(String name) {
         JDialog dialog = new JDialog(frame, name, true);
-        dialog.setSize(300, 180);
+        dialog.setSize(300, 240);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dialog.setLocationRelativeTo(frame);
         dialog.setLayout(new BorderLayout(30, 30));
