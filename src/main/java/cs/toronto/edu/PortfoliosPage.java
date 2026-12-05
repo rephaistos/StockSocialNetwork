@@ -180,8 +180,6 @@ public class PortfoliosPage {
 
     public static void update_portfolio_list(int account_id) {
         String sql_select = "SELECT name, portfolioid FROM portfolio WHERE accountid = ?;";
-        
-
 
         try (Connection connection = DatabaseUtil.connect()) {
 
@@ -310,11 +308,12 @@ public class PortfoliosPage {
         private static JButton stocks_button;
         private static JPanel history_list;
 
+        private static JLabel holdings_label;
+
 
         public static void open_page(int account_id, int portfolio_id) {
             
             portfolio_name = DatabaseUtil.get_portfolio_name(portfolio_id, "My Portfolio");
-            float market_value = get_portfolio_market_value(portfolio_id);
 
             frame.setTitle("StockSocialNetwork - " + portfolio_name);
             frame.getContentPane().removeAll();
@@ -325,9 +324,9 @@ public class PortfoliosPage {
             backButton.addActionListener(e -> PortfoliosPage.open_page(account_id, frame));
             JLabel portfolio_label = new JLabel(portfolio_name);
             portfolio_label.setHorizontalAlignment(SwingConstants.CENTER);
-            JLabel holdings_label = new JLabel("Market Value: $%.2f".formatted(market_value));
+            holdings_label = new JLabel();
+            update_portfolio_market_value(portfolio_id);
             holdings_label.setHorizontalAlignment(SwingConstants.CENTER);
-            portfolio_label.setHorizontalAlignment(SwingConstants.CENTER);
 
             stocks_button = new JButton("Stock Holdings");
             JButton history_button = new JButton("Transaction History");
@@ -374,6 +373,11 @@ public class PortfoliosPage {
             open_stocks(stocks_panel, account_id, portfolio_id);
         }
 
+        private static void update_portfolio_market_value(int portfolio_id) {
+            float market_value = get_portfolio_market_value(portfolio_id);
+            holdings_label.setText("Market Value: $%.2f".formatted(market_value));
+        }
+
         private static void open_stocks(JPanel panel, int account_id, int portfolio_id) {
             card_layout.show(cards, "stocks");
             panel.removeAll();
@@ -418,6 +422,8 @@ public class PortfoliosPage {
                     JOptionPane.showMessageDialog(frame, "Enter a number");
                 }
             });
+
+            update_portfolio_market_value(portfolio_id);
 
             cash_panel.add(cash_entry);
             cash_buttons_panel.add(deposit_button);
@@ -584,10 +590,12 @@ public class PortfoliosPage {
             action_row.add(end_date_entry);
             action_row.add(generate_button);
 
-            JPanel cov_label = new JPanel();
+            JPanel cov_label = new JPanel(new BorderLayout());
+            cov_label.setMaximumSize(new Dimension(cov_label.getMaximumSize().width, cov_label.getMinimumSize().height));
             cov_label.add(new JLabel("COV Matrix"));
 
-            JPanel corr_label = new JPanel();
+            JPanel corr_label = new JPanel(new BorderLayout());
+            corr_label.setMaximumSize(new Dimension(corr_label.getMaximumSize().width, corr_label.getMinimumSize().height));
             corr_label.add(new JLabel("Correlation Matrix"));
 
             panel.add(action_row);
@@ -766,7 +774,7 @@ public class PortfoliosPage {
             
             float cash = DatabaseUtil.get_portfolio_cash(portfolio_id);
 
-            if (cash_value < 0) {
+            if (cash_value <= 0) {
                 JOptionPane.showMessageDialog(frame, "Enter a positive number");
                 return;
             }
@@ -807,7 +815,7 @@ public class PortfoliosPage {
                 return;
             }
 
-            if (cash_value < 0) {
+            if (cash_value <= 0) {
                 JOptionPane.showMessageDialog(frame, "Enter a positive number");
                 return;
             }
@@ -1198,6 +1206,12 @@ public class PortfoliosPage {
                     int owned_shares = (Integer)get_shares(portfolio_id, symbol)[1];
                     float market_price = get_current_price(symbol);
 
+                    if (market_price == 0) {
+                        JOptionPane.showMessageDialog(frame, "Unable to retrieve current price");
+                        connection.rollback();
+                        return;
+                    }
+
                     if (market_price * shares > cash) {
                         JOptionPane.showMessageDialog(frame, "Not enough funds");
                         connection.rollback();
@@ -1314,11 +1328,13 @@ public class PortfoliosPage {
 
             if (new_prices_cache.containsKey(symbol)) return (Float)new_prices_cache.get(symbol).getLast()[1];
 
-            Connection connection = DatabaseUtil.connect();
-            PreparedStatement statement = connection.prepareStatement(sql_select);
-            statement.setString(1, symbol);
-            ResultSet rs = statement.executeQuery();
-            if (rs.next()) return rs.getFloat("close");
+            try (Connection connection = DatabaseUtil.connect()) {
+                try(PreparedStatement statement = connection.prepareStatement(sql_select)) {
+                    statement.setString(1, symbol);
+                    ResultSet rs = statement.executeQuery();
+                    if (rs.next()) return rs.getFloat("close");
+                }
+            }
             return 0;
         }
 
@@ -1356,10 +1372,14 @@ public class PortfoliosPage {
             catch (SQLException ex) {
                 System.err.print(ex);
             }
-            return new Object[]{0, 0, 0};
+            return new Object[]{0f, 0, 0f};
         }
 
         public static void add_stock_value(String symbol, float current_value) {
+            if (current_value <= 0) {
+                JOptionPane.showMessageDialog(frame, "Enter a positive number");
+                return;
+            }
             Object[] cache = new Object[]{new Date(System.currentTimeMillis()), current_value};
             if (new_prices_cache.containsKey(symbol)) {
                 new_prices_cache.get(symbol).add(cache);
@@ -1463,6 +1483,25 @@ public class PortfoliosPage {
                         min -= 1;
                         max += 1;
                     }
+
+                    int pred_y = 0;
+                    if (predicting) {
+
+                        // Prediction could be much better than this (linear regression, polynomial regression, etc)
+                        // But this is the functionality which is the only focus of the project specifications
+                        int range_left = left_ind + (values.size() - left_ind) * 2 / 3;
+                        int range_right = values.size() - 1;
+                        float sum = 0;
+                        for (float value : values.subList(range_left, range_right)) {
+                            sum += value;
+                        }
+
+                        // The prediction is the average of the previous forth of the datapoints + a third of the increase over the last half of the data
+                        pred_y = (int)(sum / (Math.max(1, range_right - range_left))) + (int)(values.get(range_right) - values.get(range_left));
+
+                        if (pred_y > max) max = pred_y;
+                        else if (pred_y < min) min = pred_y;
+                    }
                     
                     for (int i = 0; i <= 4; i++) {
                         int y = bottom - (bottom - top) * i / 4;
@@ -1495,13 +1534,14 @@ public class PortfoliosPage {
                     }
 
                     if (predicting) {
-                        float sum = 0;
-                        for (float value : values.subList(values.size() / 2, values.size() - 1)) {
-                            sum += value;
-                        }
+
+                        int y = bottom - (int)((bottom - top) * (pred_y - min) / (max - min));
+
                         g.setColor(new Color(140, 150, 90));
-                        g.drawLine(old_x, old_y, far_right, (int)(sum / values.size() * 2));
-                        g.drawString(dates.get(right_ind).plusDays(ChronoUnit.DAYS.between(dates.get(left_ind), dates.get(right_ind)) / 3).toString(), far_right - 75, bottom + 20);
+                        g.drawLine(old_x, old_y, far_right, y);
+
+                        LocalDate predicted_date = dates.get(right_ind).plusDays(ChronoUnit.DAYS.between(dates.get(left_ind), dates.get(right_ind)) / 3);
+                        g.drawString(predicted_date.toString(), far_right - 75, bottom + 20);
                     }
                 }
                 finally {

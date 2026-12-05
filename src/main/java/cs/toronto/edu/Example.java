@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 public class Example {
+    @SuppressWarnings({"ConvertToTryWithResources", "UseSpecificCatch"})
     public static void main(String[] args) {
         Connection conn = null;
         Statement stmt = null;
@@ -41,7 +42,7 @@ public class Example {
             }
             rs.close();
         } catch (Exception e) {
-            e.printStackTrace();
+            //e.printStackTrace();
             System.err.println(e.getClass().getName() + ": " + e.getMessage());
             System.exit(1);
         } finally {
@@ -51,7 +52,8 @@ public class Example {
             
                 System.out.println("Disconnected from the database");
             } catch (SQLException e) {
-                e.printStackTrace();
+                //e.printStackTrace();
+                System.err.println(e);
             }
         }
     }

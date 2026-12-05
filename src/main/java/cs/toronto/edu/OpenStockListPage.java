@@ -85,7 +85,7 @@ public class OpenStockListPage {
                             String deleteSql = "DELETE FROM Reviews "+
                             "WHERE ListID = " + listID + " AND AccountID = " + reviewerID +
                             " AND (AccountID = " + accountID +
-                            " OR EXISTS (" +
+                            " OR EXISTS (" +   //stock list owner
                             "SELECT * FROM StockList " +
                             "WHERE ListID = " + listID + " AND AccountID = " + accountID + "));";
 
@@ -428,7 +428,7 @@ public class OpenStockListPage {
 
                 String sql = "INSERT INTO Reviews(AccountID, ListID, Text) "+
                 "SELECT " + accountID + ", " + listID + ", '" + safeReview + "' "+
-                "WHERE NOT EXISTS (" +
+                "WHERE NOT EXISTS (" + //only 1 review per account
                 "SELECT * " +
                 "FROM Reviews " +
                 "WHERE AccountID = " + accountID + " AND ListID = "+listID+");";
