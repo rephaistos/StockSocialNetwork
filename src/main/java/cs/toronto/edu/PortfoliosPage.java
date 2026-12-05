@@ -17,7 +17,9 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -33,8 +35,11 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SpinnerDateModel;
+import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
 
 public class PortfoliosPage {
@@ -43,7 +48,11 @@ public class PortfoliosPage {
     private static JPanel portfolios_list;
 
     // Map from symbols to dates and prices
-    public static Map<String, List<Object[]>> statistics_cache = new HashMap<>();
+    public static Map<String, List<Object[]>> new_prices_cache = new HashMap<>();
+
+    // Map from portfolio id to cov and corr matrices
+    public static Map<String, String[][]> cov_cache = new HashMap<>();
+    public static Map<String, String[][]> corr_cache = new HashMap<>();
 
     // Call this function to go to the portfolios page
     public static void open_page(int account_id, JFrame frame) {
@@ -170,7 +179,9 @@ public class PortfoliosPage {
     }
 
     public static void update_portfolio_list(int account_id) {
-        String sql_select = "SELECT name, cash, portfolioid FROM portfolio WHERE accountid = ?;";
+        String sql_select = "SELECT name, portfolioid FROM portfolio WHERE accountid = ?;";
+        
+
 
         try (Connection connection = DatabaseUtil.connect()) {
 
@@ -184,11 +195,12 @@ public class PortfoliosPage {
                         JPanel row = new JPanel(new BorderLayout());
                         
                         String name = rs.getString("name");
-                        float cash = rs.getFloat("cash");
                         int portfolio_id = rs.getInt("portfolioid");
-                        
+
+                        float market_value = PortfolioPage.get_portfolio_market_value(portfolio_id);
+        
                         JLabel name_label = new JLabel(name);
-                        JLabel cash_label = new JLabel("$%.2f".formatted(cash), JLabel.CENTER);
+                        JLabel cash_label = new JLabel("Market Value: $%.2f".formatted(market_value), JLabel.CENTER);
                         
                         JButton edit_button = new JButton("Edit");
                         JButton open_button = new JButton("Open");
@@ -302,7 +314,6 @@ public class PortfoliosPage {
         public static void open_page(int account_id, int portfolio_id) {
             
             portfolio_name = DatabaseUtil.get_portfolio_name(portfolio_id, "My Portfolio");
-            float cash = DatabaseUtil.get_portfolio_cash(portfolio_id);
             float market_value = get_portfolio_market_value(portfolio_id);
 
             frame.setTitle("StockSocialNetwork - " + portfolio_name);
@@ -313,7 +324,10 @@ public class PortfoliosPage {
             JButton backButton = new JButton("Back");
             backButton.addActionListener(e -> PortfoliosPage.open_page(account_id, frame));
             JLabel portfolio_label = new JLabel(portfolio_name);
-            JLabel holdings_label = new JLabel("Market Value: $%.2f".formatted(market_value + cash));
+            portfolio_label.setHorizontalAlignment(SwingConstants.CENTER);
+            JLabel holdings_label = new JLabel("Market Value: $%.2f".formatted(market_value));
+            holdings_label.setHorizontalAlignment(SwingConstants.CENTER);
+            portfolio_label.setHorizontalAlignment(SwingConstants.CENTER);
 
             stocks_button = new JButton("Stock Holdings");
             JButton history_button = new JButton("Transaction History");
@@ -342,8 +356,8 @@ public class PortfoliosPage {
             cards.add(new JScrollPane(portfolio_stats), "stats");
 
             stocks_button.addActionListener(l -> open_stocks(stocks_panel, account_id, portfolio_id));
-            history_button.addActionListener(l -> open_history(portfolio_history, account_id, portfolio_id));
-            stats_button.addActionListener(l -> open_statistics(portfolio_stats, account_id, portfolio_id));
+            history_button.addActionListener(l -> open_history(portfolio_history, portfolio_id));
+            stats_button.addActionListener(l -> open_statistics(portfolio_stats, portfolio_id));
 
             // Top section
             JPanel header = new JPanel(new BorderLayout(10, 0));
@@ -357,7 +371,7 @@ public class PortfoliosPage {
             frame.add(cards, BorderLayout.CENTER);
 
             frame.setVisible(true);
-            stocks_button.doClick(0);
+            open_stocks(stocks_panel, account_id, portfolio_id);
         }
 
         private static void open_stocks(JPanel panel, int account_id, int portfolio_id) {
@@ -378,7 +392,9 @@ public class PortfoliosPage {
             JPanel cash_buttons_panel = new JPanel();
             cash_buttons_panel.setLayout(new BoxLayout(cash_buttons_panel, BoxLayout.X_AXIS));
 
-            JLabel cash_label = new JLabel("Cash: $%.2f".formatted(cash));
+            JPanel cash_label = new JPanel();
+            cash_label.add(new JLabel("Cash: $%.2f".formatted(cash)));
+
             JTextField cash_entry = new JTextField(10);
             cash_entry.setMaximumSize(new Dimension(cash_entry.getPreferredSize().width, 30));
             JButton deposit_button = new JButton("Deposit");
@@ -403,7 +419,6 @@ public class PortfoliosPage {
                 }
             });
 
-            cash_panel.add(cash_label);
             cash_panel.add(cash_entry);
             cash_buttons_panel.add(deposit_button);
             cash_buttons_panel.add(withdraw_button);
@@ -421,7 +436,10 @@ public class PortfoliosPage {
             add_stock_entry.setMaximumSize(new Dimension(add_stock_entry.getPreferredSize().width, 30));
             JButton add_stock = new JButton("Add Stock");
 
-            add_stock.addActionListener(l -> add_stock(portfolio_id, add_stock_entry.getText().trim()));
+            add_stock.addActionListener(l -> {
+                add_stock(portfolio_id, add_stock_entry.getText().trim());
+                open_stocks(panel, account_id, portfolio_id);
+            });
 
             add_stock_panel.add(add_stock_entry);
             add_stock_panel.add(add_stock);
@@ -469,6 +487,7 @@ public class PortfoliosPage {
                 int selected = stocks_list.getSelectedRow();
                 if (selected == -1) return;
                 remove_stock(portfolio_id, (String)stocks_model.getValueAt(selected, 0));
+                open_stocks(panel, account_id, portfolio_id);
             });
             open_stock_button.addActionListener(l -> {
                 int selected = stocks_list.getSelectedRow();
@@ -489,6 +508,8 @@ public class PortfoliosPage {
 
 
             left_panel.add(Box.createVerticalStrut(10));
+            left_panel.add(cash_label);
+            left_panel.add(Box.createVerticalStrut(10));
             left_panel.add(cash_panel);
             left_panel.add(Box.createVerticalStrut(30));
             left_panel.add(add_stock_panel);
@@ -502,7 +523,7 @@ public class PortfoliosPage {
             frame.repaint();
         }
 
-        private static void open_history(JPanel panel, int account_id, int portfolio_id) {
+        private static void open_history(JPanel panel, int portfolio_id) {
             card_layout.show(cards, "history");
             panel.removeAll();
 
@@ -514,11 +535,230 @@ public class PortfoliosPage {
             panel.add(history_list);
         }
 
-        private static void open_statistics(JPanel panel, int account_id, int portfolio_id) {
+
+        private static JSpinner start_date_entry;
+        private static JSpinner end_date_entry;
+        private static JPanel cov_matrix_panel;
+        private static JPanel corr_matrix_panel;
+        
+        private static void open_statistics(JPanel panel, int portfolio_id) {
             card_layout.show(cards, "stats");
             panel.removeAll();
 
+            start_date_entry = new JSpinner(new SpinnerDateModel());
+            start_date_entry.setEditor(new JSpinner.DateEditor(start_date_entry, "yyyy-MM-dd"));
+            start_date_entry.setValue(java.sql.Date.valueOf("2013-02-08"));
 
+            end_date_entry = new JSpinner(new SpinnerDateModel());
+            end_date_entry.setEditor(new JSpinner.DateEditor(end_date_entry, "yyyy-MM-dd"));
+            end_date_entry.setValue(java.sql.Date.valueOf("2018-02-07"));
+
+            JButton generate_button = new JButton("Generate");
+
+            List<Object[]> holdings = get_stock_holdings(portfolio_id);
+            String[] symbols = new String[holdings.size()];
+            String[] columns = new String[holdings.size() + 1];
+            columns[0] = "";
+            for (int i = 0; i < holdings.size(); i++) {
+                symbols[i] = (String)holdings.get(i)[0];
+                columns[i + 1] = symbols[i];
+            }
+
+            cov_matrix_panel = new JPanel();
+            update_cov_matrix(portfolio_id, symbols, columns);
+            cov_matrix_panel.setPreferredSize(new Dimension(cov_matrix_panel.getPreferredSize().width, cov_matrix_panel.getMinimumSize().height));
+
+            corr_matrix_panel = new JPanel();
+            update_corr_matrix(portfolio_id, symbols, columns);
+            corr_matrix_panel.setPreferredSize(new Dimension(corr_matrix_panel.getPreferredSize().width, corr_matrix_panel.getMinimumSize().height));
+
+            generate_button.addActionListener(l -> {
+                update_cov_matrix(portfolio_id, symbols, columns);
+                update_corr_matrix(portfolio_id, symbols, columns);
+                frame.revalidate();
+                frame.repaint();
+            });
+
+            JPanel action_row = new JPanel(new GridLayout(1, 3, 10, 0));
+            action_row.add(start_date_entry);
+            action_row.add(end_date_entry);
+            action_row.add(generate_button);
+
+            JPanel cov_label = new JPanel();
+            cov_label.add(new JLabel("COV Matrix"));
+
+            JPanel corr_label = new JPanel();
+            corr_label.add(new JLabel("Correlation Matrix"));
+
+            panel.add(action_row);
+            panel.add(cov_label);
+            panel.add(cov_matrix_panel);
+            panel.add(corr_label);
+            panel.add(corr_matrix_panel);
+        }
+
+        private static void update_cov_matrix(int portfolio_id, String[] symbols, String[] columns) {
+            DefaultTableModel cov_matrix_model = new DefaultTableModel(columns, 0) {
+                @Override
+                public boolean isCellEditable(int row, int column) {
+                    return false;
+                }
+            };
+            JTable cov_matrix_table = new JTable(cov_matrix_model);
+
+            String[][] cov_matrix = cache_cov_matrix(portfolio_id, symbols,
+                new java.sql.Date(((java.util.Date)start_date_entry.getValue()).getTime()),
+                new java.sql.Date(((java.util.Date)end_date_entry.getValue()).getTime())
+            );
+
+            for (String[] cov_row : cov_matrix) {
+                cov_matrix_model.addRow(cov_row);
+            }
+            cov_matrix_panel.removeAll();
+            cov_matrix_panel.add(new JScrollPane(cov_matrix_table));
+        }
+
+        private static void update_corr_matrix(int portfolio_id, String[] symbols, String[] columns) {
+            DefaultTableModel corr_matrix_model = new DefaultTableModel(columns, 0) {
+                @Override
+                public boolean isCellEditable(int row, int column) {
+                    return false;
+                }
+            };
+            JTable corr_matrix_table = new JTable(corr_matrix_model);
+
+            String[][] corr_matrix = cache_corr_matrix(portfolio_id, symbols,
+                new java.sql.Date(((java.util.Date)start_date_entry.getValue()).getTime()),
+                new java.sql.Date(((java.util.Date)end_date_entry.getValue()).getTime())
+            );
+
+            for (String[] corr_row : corr_matrix) {
+                corr_matrix_model.addRow(corr_row);
+            }
+            corr_matrix_panel.removeAll();
+            corr_matrix_panel.add(new JScrollPane(corr_matrix_table));
+        }
+
+        private static String[][] cache_cov_matrix(int portfolio_id, String[] symbols, Date start, Date end) {
+            String key = "" + portfolio_id + "," + start.toString() + "," + end.toString();
+            if (cov_cache.containsKey(key)) return cov_cache.get(key);
+
+            String[][] cov_matrix = get_cov_matrix(portfolio_id, symbols, start, end);
+            cov_cache.put(key, cov_matrix);
+            return cov_matrix;
+        }
+
+        private static String[][] cache_corr_matrix(int portfolio_id, String[] symbols, Date start, Date end) {
+            String key = "" + portfolio_id + "," + start.toString() + "," + end.toString();
+            if (corr_cache.containsKey(key)) return corr_cache.get(key);
+
+            String[][] corr_matrix = get_corr_matrix(portfolio_id, symbols, start, end);
+            corr_cache.put(key, corr_matrix);
+            return corr_matrix;
+        }
+
+        private static String[][] get_cov_matrix(int portfolio_id, String[] symbols, Date start, Date end) {
+            String get_cov_matrix = """
+            SELECT a.symbol AS symbol1, b.symbol AS symbol2, COVAR_SAMP(a.close, b.close) AS cov
+            FROM stockhistory a JOIN stockhistory b ON a.date = b.date
+            WHERE a.symbol IN (SELECT symbol FROM inportfolio WHERE portfolioid = ?)
+            AND b.symbol IN (SELECT symbol FROM inportfolio WHERE portfolioid = ?)
+            AND a.date BETWEEN ? AND ?
+            GROUP BY a.symbol, b.symbol
+            ORDER BY a.symbol, b.symbol;
+            """;
+
+            String[][] COV = new String[symbols.length][symbols.length + 1];
+
+            if (start.after(end)) {
+                JOptionPane.showMessageDialog(frame, "Invalid date range");
+                return COV;
+            }
+
+            try (Connection connection = DatabaseUtil.connect()) {
+
+                try (PreparedStatement cov_stmt = connection.prepareStatement(get_cov_matrix)) {
+                    cov_stmt.setInt(1, portfolio_id);
+                    cov_stmt.setInt(2, portfolio_id);
+                    cov_stmt.setDate(3, start);
+                    cov_stmt.setDate(4, end);
+
+                    ResultSet rs = cov_stmt.executeQuery();
+
+                    while (rs.next()) {
+                        int i = Arrays.asList(symbols).indexOf(rs.getString("symbol1"));
+                        int j = Arrays.asList(symbols).indexOf(rs.getString("symbol2"));
+                        if (i < 0 || j < 0) continue;
+
+                        double cov = rs.getDouble("cov");
+                        COV[i][j+1] = rs.wasNull() ? "N/A" : "%.2f".formatted(cov);
+                    }
+                    for (int i = 0; i < symbols.length; i++) {
+                        COV[i][0] = symbols[i];
+                    }
+
+                    return COV;
+                }
+
+            }
+            catch (SQLException ex) {
+                System.err.print(ex);
+            }
+
+            JOptionPane.showMessageDialog(frame, "Unable to create COV matrix");
+            return COV;
+        }
+
+        private static String[][] get_corr_matrix(int portfolio_id, String[] symbols, Date start, Date end) {
+            String get_corr_matrix = """
+            SELECT a.symbol AS symbol1, b.symbol AS symbol2, CORR(a.close, b.close) AS corr
+            FROM stockhistory a JOIN stockhistory b ON a.date = b.date
+            WHERE a.symbol IN (SELECT symbol FROM inportfolio WHERE portfolioid = ?)
+            AND b.symbol IN (SELECT symbol FROM inportfolio WHERE portfolioid = ?)
+            AND a.date BETWEEN ? AND ?
+            GROUP BY a.symbol, b.symbol
+            ORDER BY a.symbol, b.symbol;
+            """;
+
+            String[][] CORR = new String[symbols.length][symbols.length + 1];
+
+            if (start.after(end)) {
+                JOptionPane.showMessageDialog(frame, "Invalid date range");
+                return CORR;
+            }
+
+            try (Connection connection = DatabaseUtil.connect()) {
+
+                try (PreparedStatement corr_stmt = connection.prepareStatement(get_corr_matrix)) {
+                    corr_stmt.setInt(1, portfolio_id);
+                    corr_stmt.setInt(2, portfolio_id);
+                    corr_stmt.setDate(3, start);
+                    corr_stmt.setDate(4, end);
+
+                    ResultSet rs = corr_stmt.executeQuery();
+
+                    while (rs.next()) {
+                        int i = Arrays.asList(symbols).indexOf(rs.getString("symbol1"));
+                        int j = Arrays.asList(symbols).indexOf(rs.getString("symbol2"));
+                        if (i < 0 || j < 0) continue;
+
+                        double corr = rs.getDouble("corr");
+                        CORR[i][j+1] = rs.wasNull() ? "N/A" : "%.2f".formatted(corr);
+                    }
+                    for (int i = 0; i < symbols.length; i++) {
+                        CORR[i][0] = symbols[i];
+                    }
+
+                    return CORR;
+                }
+
+            }
+            catch (SQLException ex) {
+                System.err.print(ex);
+            }
+
+            JOptionPane.showMessageDialog(frame, "Unable to create correlation matrix");
+            return CORR;
         }
 
         private static void deposit_cash(int portfolio_id, float cash_value) {
@@ -598,7 +838,7 @@ public class PortfoliosPage {
             JOptionPane.showMessageDialog(frame, "Unable to withdraw cash");
         }
 
-        // Return a list of the portfolio's stocks' symbol, shares, current holdings, and close price
+        // Return a list of the portfolio's stocks' (symbol, shares, current holdings, and close price)
         private static List<Object[]> get_stock_holdings(int portfolio_id) {
             String sql_select = "SELECT DISTINCT ON (symbol) symbol, shares, close, shares * close as holdings "
                               + "FROM inportfolio NATURAL JOIN stockhistory "
@@ -620,8 +860,8 @@ public class PortfoliosPage {
                             rs.getFloat("holdings"),
                             rs.getFloat("close")
                         };
-                        if (statistics_cache.containsKey((String)row[0])) {
-                            row[3] = statistics_cache.get((String)row[0]).getLast()[1];
+                        if (new_prices_cache.containsKey((String)row[0])) {
+                            row[3] = new_prices_cache.get((String)row[0]).getLast()[1];
                             row[2] = (Integer)row[1] * (Float)row[3];
                         }
                         holdings.add(row);
@@ -648,12 +888,12 @@ public class PortfoliosPage {
                     statement.setInt(1, portfolio_id);
                 
                     ResultSet rs = statement.executeQuery();
-                    float total = 0;
+                    float total = DatabaseUtil.get_portfolio_cash(portfolio_id);
                     while (rs.next()) {
                         String symbol = rs.getString("symbol");
                         int shares = rs.getInt("shares");
                         float close = rs.getFloat("close");
-                        if (statistics_cache.containsKey(symbol)) close = (Float)statistics_cache.get(symbol).getLast()[1];
+                        if (new_prices_cache.containsKey(symbol)) close = (Float)new_prices_cache.get(symbol).getLast()[1];
                         total += shares * close;
                     }
                     return total;
@@ -693,10 +933,8 @@ public class PortfoliosPage {
                 
                     statement.executeUpdate();
 
-                    stocks_button.doClick(0);
-                    
-                    frame.revalidate();
-                    frame.repaint();
+                    cov_cache.clear();
+                    corr_cache.clear();
                     
                     return;
                 }
@@ -737,10 +975,8 @@ public class PortfoliosPage {
                 
                     statement.executeUpdate();
 
-                    stocks_button.doClick(0);
-                    
-                    frame.revalidate();
-                    frame.repaint();
+                    cov_cache.clear();
+                    corr_cache.clear();
                     
                     return;
                 }
@@ -767,7 +1003,7 @@ public class PortfoliosPage {
                         history_list.removeAll();
                         
                         while (rs.next()) {
-                            JPanel row = new JPanel(new BorderLayout(10, 0));
+                            JPanel row = new JPanel(new GridLayout(1, 4, 10, 0));
                             
                             String symbol = rs.getString("symbol").toUpperCase();
                             int shares = rs.getInt("shares");
@@ -779,13 +1015,10 @@ public class PortfoliosPage {
                             JLabel price_label = new JLabel("$%.2f".formatted(price), JLabel.CENTER);
                             JLabel timestamp_label = new JLabel(timestamp.toInstant().atZone(ZoneId.systemDefault()).format(date_formatter), JLabel.RIGHT);
                             
-                            JPanel purchase_values = new JPanel(new BorderLayout(10, 0));
-                            purchase_values.add(shares_label, BorderLayout.WEST);
-                            purchase_values.add(price_label, BorderLayout.EAST);
-                            
-                            row.add(symbol_label, BorderLayout.WEST);
-                            row.add(purchase_values, BorderLayout.CENTER);
-                            row.add(timestamp_label, BorderLayout.EAST);
+                            row.add(symbol_label);
+                            row.add(shares_label);
+                            row.add(price_label);
+                            row.add(timestamp_label);
                             
                             row.setBorder(BorderFactory.createRaisedBevelBorder());
                             
@@ -896,9 +1129,11 @@ public class PortfoliosPage {
 
             // Entry and button to add a new value to the data
 
+            JButton toggle_predict_button = new JButton("Toggle Predicting");
             JTextField add_value_entry = new JTextField(10);
             JButton add_value_button = new JButton("Add Current Value");
 
+            toggle_predict_button.addActionListener(l -> stock_graph.toggle_predicting());
             add_value_button.addActionListener(l -> {
                 try {
                     add_stock_value(symbol, Float.parseFloat(add_value_entry.getText().trim()));
@@ -909,6 +1144,7 @@ public class PortfoliosPage {
                 }
             });
 
+            footer.add(toggle_predict_button, BorderLayout.WEST);
             footer.add(add_value_entry, BorderLayout.CENTER);
             footer.add(add_value_button, BorderLayout.EAST);
 
@@ -1076,7 +1312,7 @@ public class PortfoliosPage {
         public static float get_current_price(String symbol) throws SQLException {
             String sql_select = "SELECT DISTINCT ON (date) close FROM stockhistory WHERE symbol = ? ORDER BY date DESC;";
 
-            if (statistics_cache.containsKey(symbol)) return (Float)statistics_cache.get(symbol).getLast()[1];
+            if (new_prices_cache.containsKey(symbol)) return (Float)new_prices_cache.get(symbol).getLast()[1];
 
             Connection connection = DatabaseUtil.connect();
             PreparedStatement statement = connection.prepareStatement(sql_select);
@@ -1107,8 +1343,8 @@ public class PortfoliosPage {
                             rs.getInt("shares"),
                             rs.getFloat("holdings")
                         };
-                        if (statistics_cache.containsKey(symbol)) {
-                            row[0] = statistics_cache.get(symbol).getLast()[1];
+                        if (new_prices_cache.containsKey(symbol)) {
+                            row[0] = new_prices_cache.get(symbol).getLast()[1];
                             row[2] = (Float)row[0] * (Integer)row[1];
                         }
                         return row;
@@ -1125,11 +1361,11 @@ public class PortfoliosPage {
 
         public static void add_stock_value(String symbol, float current_value) {
             Object[] cache = new Object[]{new Date(System.currentTimeMillis()), current_value};
-            if (statistics_cache.containsKey(symbol)) {
-                statistics_cache.get(symbol).add(cache);
+            if (new_prices_cache.containsKey(symbol)) {
+                new_prices_cache.get(symbol).add(cache);
                 return;
             }
-            statistics_cache.put(symbol, new ArrayList<>(){{add(cache);}});
+            new_prices_cache.put(symbol, new ArrayList<>(){{add(cache);}});
         }
 
         private static class StockGraph extends JPanel {
@@ -1139,6 +1375,8 @@ public class PortfoliosPage {
             String symbol;
             String view_range = "all";
 
+            public Boolean predicting = false;
+
             public StockGraph(String symbol) {
                 this.symbol = symbol.toUpperCase();
                 setPreferredSize(new Dimension(650, 300));
@@ -1147,6 +1385,11 @@ public class PortfoliosPage {
             // Either "all", "year", "month", or "week"
             public void set_range(String range) {
                 view_range = range;
+                repaint();
+            }
+
+            public void toggle_predicting() {
+                predicting = !predicting;
                 repaint();
             }
 
@@ -1166,8 +1409,8 @@ public class PortfoliosPage {
                             dates.add(rs.getDate("date").toLocalDate());
                             values.add(rs.getFloat("close"));
                         }
-                        if (statistics_cache.containsKey(symbol)) {
-                            for (Object[] date_value : statistics_cache.get(symbol)) {
+                        if (new_prices_cache.containsKey(symbol)) {
+                            for (Object[] date_value : new_prices_cache.get(symbol)) {
                                 dates.add(((Date)date_value[0]).toLocalDate());
                                 values.add((Float)date_value[1]);
                             }
@@ -1198,7 +1441,6 @@ public class PortfoliosPage {
                         g.drawString("No price data available", left, top + 20);
                         return;
                     }
-                    
                     
                     double min = java.util.Collections.min(values), max = java.util.Collections.max(values);
 
@@ -1234,6 +1476,11 @@ public class PortfoliosPage {
                     long first = dates.get(left_ind).toEpochDay();
                     long last = dates.get(right_ind).toEpochDay();
                     
+                    int far_right = right;
+                    if (predicting) {
+                        right = (int)(right * 0.75);
+                    }
+                    
                     g.drawString(dates.get(left_ind).toString(), left, bottom + 20);
                     if (last != first) g.drawString(dates.get(right_ind).toString(), right - 75, bottom + 20);
                     
@@ -1245,6 +1492,16 @@ public class PortfoliosPage {
                         int y = bottom - (int)((bottom - top) * (values.get(i) - min) / (max - min));
                         if (i > left_ind) g.drawLine(old_x, old_y, x, y);
                         old_x = x; old_y = y;
+                    }
+
+                    if (predicting) {
+                        float sum = 0;
+                        for (float value : values.subList(values.size() / 2, values.size() - 1)) {
+                            sum += value;
+                        }
+                        g.setColor(new Color(140, 150, 90));
+                        g.drawLine(old_x, old_y, far_right, (int)(sum / values.size() * 2));
+                        g.drawString(dates.get(right_ind).plusDays(ChronoUnit.DAYS.between(dates.get(left_ind), dates.get(right_ind)) / 3).toString(), far_right - 75, bottom + 20);
                     }
                 }
                 finally {

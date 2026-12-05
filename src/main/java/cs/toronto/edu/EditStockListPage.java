@@ -93,7 +93,7 @@ public class EditStockListPage {
             // Share stock list with user
             String sharedUsername = usernameField.getText().trim();
             //controls
-            if (!sharedUsername.matches("[a-zA-Z]+")) {
+            if (!AuthService.username_pattern.matcher(sharedUsername).matches()) {
                JOptionPane.showMessageDialog(dialog, "Invalid username.");
                 return;
             }

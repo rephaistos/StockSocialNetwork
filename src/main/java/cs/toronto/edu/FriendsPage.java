@@ -71,7 +71,7 @@ public class FriendsPage {
                 //Account(AccountID, Username)
                 //get friendsID by his username
                 String friendUsername = friendUsernameField.getText().trim();
-                if (!friendUsername.matches("[a-zA-Z]+")) {
+                if (!AuthService.username_pattern.matcher(friendUsername).matches()) {
                     JOptionPane.showMessageDialog(frame,
                         "Username can only contain letters.");
                     return;
@@ -497,20 +497,17 @@ public class FriendsPage {
             cardLayout.show(cards, "outgoing");
         });
 
-        // Username field and Send Request button
         JPanel requestPanel = new JPanel(new BorderLayout(10, 0));
 
         requestPanel.add(backButton, BorderLayout.WEST);
         requestPanel.add(friendUsernameField, BorderLayout.CENTER);
         requestPanel.add(sendRequest, BorderLayout.EAST);
 
-        // Top section
         JPanel topPanel = new JPanel(new BorderLayout(0, 10));
 
         topPanel.add(requestPanel, BorderLayout.NORTH);
         topPanel.add(buttonPanel, BorderLayout.SOUTH);
 
-        // Add panels to frame
         frame.add(topPanel, BorderLayout.NORTH);
         frame.add(cards, BorderLayout.CENTER);
 

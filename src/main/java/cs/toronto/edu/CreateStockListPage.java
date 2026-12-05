@@ -51,7 +51,7 @@ public class CreateStockListPage {
                 return;
             }
             else if (!name.matches("[a-zA-Z0-9 ]+")) {
-                JOptionPane.showMessageDialog(dialog, "Username can only contain letters.");
+                JOptionPane.showMessageDialog(dialog, "Name can only contain letters numbers and spaces.");
                 return;
             }
             //StockList(ListID, AccountID, Visibility, Name)
