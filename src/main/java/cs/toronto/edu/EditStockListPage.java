@@ -103,7 +103,7 @@ public class EditStockListPage {
             ResultSet rs = null;
             int friendID; 
             try{
-                conn = Database.connect();
+                conn = DatabaseUtil.connect();
                 stmt = conn.createStatement();
 
                 String nameSql = "SELECT Username "+
@@ -157,9 +157,9 @@ public class EditStockListPage {
                 }
             }
             catch (SQLException ex) {
-                    ex.printStackTrace();
-                    JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
-                    return;
+                System.err.print(ex);
+                JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
+                return;
             }
             finally {
                 try {
@@ -168,7 +168,7 @@ public class EditStockListPage {
                     if (conn != null) conn.close();
                 }
                 catch (SQLException ex) {
-                    ex.printStackTrace();
+                    System.err.print(ex);
                     JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                 }
             }
@@ -210,7 +210,7 @@ public class EditStockListPage {
             Statement stmt = null;
             ResultSet rs = null;
             try{
-                conn = Database.connect();
+                conn = DatabaseUtil.connect();
                 stmt = conn.createStatement();
 
                 //update list name and visibility
@@ -267,32 +267,33 @@ public class EditStockListPage {
 
             }
             catch (SQLException ex) {
-                    if(conn != null){
-                        try{
-                            conn.rollback();
-                        }
-                        catch(SQLException rollbackEx){
-                            rollbackEx.printStackTrace();
-                        }
+                if (conn != null) {
+                    try {
+                        conn.rollback();
                     }
-                    ex.printStackTrace();
+                    catch(SQLException rollbackEx){
+                        System.err.print(rollbackEx);
+                    }
+                }
+                System.err.print(ex);
+                JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
+            }
+            finally {
+                try {
+                    if (rs != null) rs.close();
+                    if (stmt != null) stmt.close();
+                    if (conn != null) conn.close();
+                }
+                catch (SQLException ex) {
+                    System.err.print(ex);
                     JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                 }
-                finally {
-                    try {
-                        if (rs != null) rs.close();
-                        if (stmt != null) stmt.close();
-                        if (conn != null) conn.close();
-                    }
-                    catch (SQLException ex) {
-                        ex.printStackTrace();
-                        JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
-                    }
-                }
+            }
         });
 
         deleteButton.addActionListener(e -> {
-            int confirm = JOptionPane.showConfirmDialog( dialog, "Are you sure you want to delete this stock list?",
+            int confirm = JOptionPane.showConfirmDialog(dialog,
+                "Are you sure you want to delete this stock list?",
                 "Delete Stock List",
                 JOptionPane.YES_NO_OPTION
             );
@@ -304,8 +305,8 @@ public class EditStockListPage {
             Connection conn = null;
             Statement stmt = null;
 
-            try{
-                conn = Database.connect();
+            try {
+                conn = DatabaseUtil.connect();
                 stmt = conn.createStatement();
 
                 //StockList(ListID, AccountID, Visibility, Name)
@@ -313,7 +314,7 @@ public class EditStockListPage {
                 "WHERE AccountID = " + accountID + " AND ListID = " + listID + ";";
 
                 int result = stmt.executeUpdate(sql);
-                if(result > 0){
+                if (result > 0) {
                     JOptionPane.showMessageDialog(dialog, "Stock list -" + listname + "- has been deleted");
                     dialog.dispose();
                 }
@@ -322,19 +323,19 @@ public class EditStockListPage {
                 }
             }
             catch (SQLException ex) {
-                    ex.printStackTrace();
+                System.err.print(ex);
+                JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
+            }
+            finally {
+                try {
+                    if (stmt != null) stmt.close();
+                    if (conn != null) conn.close();
+                }
+                catch (SQLException ex) {
+                    System.err.print(ex);
                     JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                 }
-                finally {
-                    try {
-                        if (stmt != null) stmt.close();
-                        if (conn != null) conn.close();
-                    }
-                    catch (SQLException ex) {
-                        ex.printStackTrace();
-                        JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
-                    }
-                }
+            }
         });
 
         cancelButton.addActionListener(e -> {
@@ -355,7 +356,7 @@ public class EditStockListPage {
         ResultSet rs = null;
 
         try {
-            conn = Database.connect();
+            conn = DatabaseUtil.connect();
             stmt = conn.createStatement();
 
             String sql = "SELECT a.AccountID, a.Username " +
@@ -395,9 +396,8 @@ public class EditStockListPage {
             sharedUsersPanel.repaint();
         }
         catch (SQLException ex) {
-            ex.printStackTrace();
-            JOptionPane.showMessageDialog(dialog,
-                "Database error: " + ex.getMessage());
+            System.err.print(ex);
+            JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
         }
         finally {
             try {
@@ -406,7 +406,7 @@ public class EditStockListPage {
                 if (conn != null) conn.close();
             }
             catch (SQLException ex) {
-                ex.printStackTrace();
+                System.err.print(ex);
             }
         }
 

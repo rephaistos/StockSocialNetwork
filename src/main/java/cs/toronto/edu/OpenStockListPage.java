@@ -32,7 +32,7 @@ public class OpenStockListPage {
         Statement stmt = null;
         ResultSet rs = null;
         try{
-            conn = Database.connect();
+            conn = DatabaseUtil.connect();
             stmt = conn.createStatement();
 
             //Account(AccountID, Username)
@@ -79,7 +79,7 @@ public class OpenStockListPage {
                         Connection deleteconn = null;
                         Statement deletestmt = null;
                         try{
-                            deleteconn = Database.connect();
+                            deleteconn = DatabaseUtil.connect();
                             deletestmt = deleteconn.createStatement();
 
                             String deleteSql = "DELETE FROM Reviews "+
@@ -99,7 +99,7 @@ public class OpenStockListPage {
                             JOptionPane.showMessageDialog(dialog, "Review deleted");
                         }
                         catch (SQLException ex) {
-                            ex.printStackTrace();
+                            System.err.print(ex);
                             JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                         }
                         finally {
@@ -108,7 +108,7 @@ public class OpenStockListPage {
                                 if (deleteconn != null) deleteconn.close();
                             }
                             catch (SQLException ex) {
-                                ex.printStackTrace();
+                                System.err.print(ex);
                                 JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                             }
                         }
@@ -123,7 +123,7 @@ public class OpenStockListPage {
             reviewsListPanel.repaint();
         }
         catch (SQLException ex) {
-            ex.printStackTrace();
+            System.err.print(ex);
             JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
         }
         finally {
@@ -133,7 +133,7 @@ public class OpenStockListPage {
                 if (conn != null) conn.close();
             }
             catch (SQLException ex) {
-                ex.printStackTrace();
+                System.err.print(ex);
                 JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
             }
         }
@@ -181,7 +181,7 @@ public class OpenStockListPage {
         Statement stmt = null;
         ResultSet rs = null;
         try{
-            conn = Database.connect();
+            conn = DatabaseUtil.connect();
             stmt = conn.createStatement();
             //StockList(ListID, AccountID, Visibility, Name)
             //InList(ListID, Symbol, Shares)
@@ -198,7 +198,7 @@ public class OpenStockListPage {
             }
         }
         catch (SQLException ex) {
-            ex.printStackTrace();
+            System.err.print(ex);
             JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
         }
         finally {
@@ -208,7 +208,7 @@ public class OpenStockListPage {
                 if (conn != null) conn.close();
             }
             catch (SQLException ex) {
-                ex.printStackTrace();
+                System.err.print(ex);
                 JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
             }
         }
@@ -254,7 +254,7 @@ public class OpenStockListPage {
                         JOptionPane.showMessageDialog(dialog, "Shares should be bigger than 0");
                         return;
                     }
-                    addconn = Database.connect();
+                    addconn = DatabaseUtil.connect();
                     addstmt = addconn.createStatement();
 
                     //StockList(ListID, AccountID, Visibility, Name)
@@ -307,7 +307,7 @@ public class OpenStockListPage {
                     JOptionPane.showMessageDialog(dialog, "Invalid number of shares.");
                 }
                 catch (SQLException ex) {
-                    ex.printStackTrace();
+                    System.err.print(ex);
                     JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                 }
                 finally {
@@ -317,7 +317,7 @@ public class OpenStockListPage {
                         if (addconn != null) addconn.close();
                     }
                     catch (SQLException ex) {
-                        ex.printStackTrace();
+                        System.err.print(ex);
                         JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                     }
                 }
@@ -335,7 +335,7 @@ public class OpenStockListPage {
                 Statement removestmt = null;
                 try{
                     int removers;
-                    removeconn = Database.connect();
+                    removeconn = DatabaseUtil.connect();
                     removestmt = removeconn.createStatement();
                     
                     //StockList(ListID, AccountID, Visibility, Name)
@@ -355,7 +355,7 @@ public class OpenStockListPage {
 
                 }
                 catch (SQLException ex) {
-                        ex.printStackTrace();
+                        System.err.print(ex);
                         JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                     }
                     finally {
@@ -364,7 +364,7 @@ public class OpenStockListPage {
                             if (removeconn != null) removeconn.close();
                         }
                         catch (SQLException ex) {
-                            ex.printStackTrace();
+                            System.err.print(ex);
                             JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                         }
                     }
@@ -418,7 +418,7 @@ public class OpenStockListPage {
             Connection submitconn = null;
             Statement submitstmt = null;
             try{
-                submitconn = Database.connect();
+                submitconn = DatabaseUtil.connect();
                 submitstmt = submitconn.createStatement();
                 //Account(AccountID, Username)
                 //Reviews(AccountID, ListID, Text)
@@ -444,7 +444,7 @@ public class OpenStockListPage {
                 JOptionPane.showMessageDialog(dialog, "Review has submitted");
             }
             catch (SQLException ex) {
-                    ex.printStackTrace();
+                    System.err.print(ex);
                     JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                 }
                 finally {
@@ -453,7 +453,7 @@ public class OpenStockListPage {
                         if (submitconn != null) submitconn.close();
                     }
                     catch (SQLException ex) {
-                        ex.printStackTrace();
+                        System.err.print(ex);
                         JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                     }
                 }
@@ -474,7 +474,7 @@ public class OpenStockListPage {
             Connection submitconn = null;
             Statement submitstmt = null;
             try{
-                submitconn = Database.connect();
+                submitconn = DatabaseUtil.connect();
                 submitstmt = submitconn.createStatement();
                 //Account(AccountID, Username)
                 //Reviews(AccountID, ListID, Text)
@@ -497,7 +497,7 @@ public class OpenStockListPage {
                 JOptionPane.showMessageDialog(dialog, "Review updated");
             }
             catch (SQLException ex) {
-                    ex.printStackTrace();
+                    System.err.print(ex);
                     JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                 }
                 finally {
@@ -506,7 +506,7 @@ public class OpenStockListPage {
                         if (submitconn != null) submitconn.close();
                     }
                     catch (SQLException ex) {
-                        ex.printStackTrace();
+                        System.err.print(ex);
                         JOptionPane.showMessageDialog(dialog, "Database error: " + ex.getMessage());
                     }
                 }

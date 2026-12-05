@@ -24,115 +24,120 @@ import javax.swing.SwingUtilities;
 
 public class LoginPage {
 
-    public static void main(String[] args) {
+    private static JFrame create_frame() {
+        JFrame frame = new JFrame("StockSocialNetwork - Login");
+        frame.setSize(420, 280);
+        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.setLocationRelativeTo(null);
 
-        SwingUtilities.invokeLater(() -> {
+        return frame;
+    }
 
-            JFrame frame = new JFrame("StockSocialNetwork - Login");
-            frame.setSize(420, 280);
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setLocationRelativeTo(null);
+    public static void open_page() {
+        SwingUtilities.invokeLater(() -> open_page(create_frame()));
+    }
 
-            JPanel panel = new JPanel(new GridBagLayout());
-            panel.setBorder(BorderFactory.createEmptyBorder(20, 30, 20, 30));
+    public static void open_page(JFrame frame) {
 
-            GridBagConstraints gbc = new GridBagConstraints();
-            gbc.fill = GridBagConstraints.HORIZONTAL;
-            gbc.insets = new Insets(8, 5, 8, 5);
+        frame.setTitle("StockSocialNetwork - Login");
+        frame.getContentPane().removeAll();
 
-            JLabel title = new JLabel("StockSocialNetwork", SwingConstants.CENTER);
-            title.setFont(new Font("SansSerif", Font.BOLD, 22));
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBorder(BorderFactory.createEmptyBorder(20, 30, 20, 30));
 
-            gbc.gridx = 0;
-            gbc.gridy = 0;
-            gbc.gridwidth = 2;
-            panel.add(title, gbc);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.insets = new Insets(8, 5, 8, 5);
 
-            gbc.gridwidth = 1;
+        JLabel title = new JLabel("StockSocialNetwork", SwingConstants.CENTER);
+        title.setFont(new Font("SansSerif", Font.BOLD, 22));
 
-            gbc.gridx = 0;
-            gbc.gridy = 1;
-            panel.add(new JLabel("Email:"), gbc);
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.gridwidth = 2;
+        panel.add(title, gbc);
 
-            JTextField emailField = new JTextField(18);
-            gbc.gridx = 1;
-            panel.add(emailField, gbc);
+        gbc.gridwidth = 1;
 
-            gbc.gridx = 0;
-            gbc.gridy = 2;
-            panel.add(new JLabel("Password:"), gbc);
+        gbc.gridx = 0;
+        gbc.gridy = 1;
+        panel.add(new JLabel("Email:"), gbc);
 
-            JPasswordField passwordField = new JPasswordField(18);
-            gbc.gridx = 1;
-            panel.add(passwordField, gbc);
+        JTextField emailField = new JTextField(18);
+        gbc.gridx = 1;
+        panel.add(emailField, gbc);
 
-            JButton loginButton = new JButton("Login");
-            gbc.gridx = 0;
-            gbc.gridy = 3;
-            gbc.gridwidth = 2;
-            panel.add(loginButton, gbc);
+        gbc.gridx = 0;
+        gbc.gridy = 2;
+        panel.add(new JLabel("Password:"), gbc);
 
-            loginButton.addActionListener(e -> {
-                String email = emailField.getText().trim();
-                char[] password = passwordField.getPassword();
+        JPasswordField passwordField = new JPasswordField(18);
+        gbc.gridx = 1;
+        panel.add(passwordField, gbc);
 
-                if (email.isEmpty() || password.length == 0) {
-                    JOptionPane.showMessageDialog(
-                        frame,
-                        "Please enter your email and password."
-                    );
-                    Arrays.fill(password, '\0');
-                    return;
-                }
+        JButton loginButton = new JButton("Login");
+        gbc.gridx = 0;
+        gbc.gridy = 3;
+        gbc.gridwidth = 2;
+        panel.add(loginButton, gbc);
 
-                AuthService authService = new AuthService();
+        loginButton.addActionListener(e -> {
+            String email = emailField.getText().trim();
+            int password_length = passwordField.getPassword().length;
+            int password_hash = Arrays.hashCode(passwordField.getPassword());
 
-                try {
-                    int accountID = authService.Login(email, new String(password));
+            if (email.isEmpty() || password_length == 0) {
+                JOptionPane.showMessageDialog(frame, "Please enter your email and password.");
+                return;
+            }
 
-                    if (accountID != -1) {
-                        JOptionPane.showMessageDialog(frame, "Login successful!");
-                        frame.dispose();
-                        MainPage.mainPage(accountID);
-                        //Create new page to Main
-                    }
-                    else {
-                        JOptionPane.showMessageDialog(frame, "Invalid email or password.");
-                    }
+            AuthService authService = new AuthService();
 
-                }
-                catch (SQLException ex) {
-                    JOptionPane.showMessageDialog(frame, "Database error: " + ex.getMessage());
-                }
-                finally {
-                    Arrays.fill(password, '\0');
-                    passwordField.setText("");
-                }
-            });
+            try {
+                int accountID = authService.Login(email, password_hash);
 
-            JLabel registerLabel = new JLabel(
-                "<html>Don't have an account? <a href=''>Register here</a></html>",
-                SwingConstants.CENTER
-            );
-
-            gbc.gridx = 0;
-            gbc.gridy = 4;
-            gbc.gridwidth = 2;
-            panel.add(registerLabel, gbc);
-
-            registerLabel.setCursor(new Cursor(Cursor.HAND_CURSOR));
-
-            registerLabel.addMouseListener(new MouseAdapter() {
-                @Override
-                public void mouseClicked(MouseEvent e) {
+                if (accountID != -1) {
+                    // JOptionPane.showMessageDialog(frame, "Login successful!");
                     frame.dispose();
-                    RegisterPage.main(new String[0]);
+                    MainPage.open_page(accountID);
                 }
-            });
+                else {
+                    JOptionPane.showMessageDialog(frame, "Invalid email or password.");
+                }
 
-            frame.getRootPane().setDefaultButton(loginButton);
-            frame.add(panel);
-            frame.setVisible(true);
+            }
+            catch (SQLException ex) {
+                JOptionPane.showMessageDialog(frame, "Database error: " + ex.getMessage());
+            }
+            finally {
+                passwordField.setText("");
+            }
         });
+
+        JLabel registerLabel = new JLabel(
+            "<html>Don't have an account? <a href=''>Register here</a></html>",
+            SwingConstants.CENTER
+        );
+
+        gbc.gridx = 0;
+        gbc.gridy = 4;
+        gbc.gridwidth = 2;
+        panel.add(registerLabel, gbc);
+
+        registerLabel.setCursor(new Cursor(Cursor.HAND_CURSOR));
+
+        registerLabel.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                RegisterPage.open_page(frame);
+            }
+        });
+
+        frame.getRootPane().setDefaultButton(loginButton);
+        frame.add(panel);
+        
+        frame.revalidate();
+        frame.repaint();
+        frame.setVisible(true);
     }
 }

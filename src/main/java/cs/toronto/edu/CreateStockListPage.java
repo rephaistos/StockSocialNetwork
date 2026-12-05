@@ -39,35 +39,34 @@ public class CreateStockListPage {
 
         createButton.addActionListener(e -> {
             String name = nameField.getText().trim();
-            
 
             String visibility = (String)visibilityBox.getSelectedItem();
 
-            if(name.isEmpty()){
+            if (name.isEmpty()) {
                 JOptionPane.showMessageDialog(dialog, "Name can not be empty");
                 return;
             }
-            else if(name.length() > 100) {
+            else if (name.length() > 100) {
                 JOptionPane.showMessageDialog(dialog, "Name is too big .");
                 return;
             }
-            else if(!name.matches("[a-zA-Z0-9 ]+")) {
+            else if (!name.matches("[a-zA-Z0-9 ]+")) {
                 JOptionPane.showMessageDialog(dialog, "Username can only contain letters.");
                 return;
             }
             //StockList(ListID, AccountID, Visibility, Name)
             Connection conn = null;
             Statement stmt = null;
-            try{
-                conn = Database.connect();
+            try {
+                conn = DatabaseUtil.connect();
                 stmt = conn.createStatement();
                 
                 String sql = "INSERT INTO StockList (AccountID, Visibility, Name) " +
                 "VALUES (" + accountID + ", '" + visibility + "', '" + name + "');";
 
                 int insert = stmt.executeUpdate(sql);
-                if(insert <= 0){
-                    JOptionPane.showMessageDialog(parent, "StockList can not added");
+                if (insert <= 0) {
+                    JOptionPane.showMessageDialog(parent, "StockList can not be added");
                     return;
                 }
 
@@ -75,18 +74,18 @@ public class CreateStockListPage {
                 dialog.dispose();
             }
             catch (SQLException ex) {
-                    ex.printStackTrace();
+                System.err.print(ex);
+                JOptionPane.showMessageDialog(parent, "Database error: " + ex.getMessage());
+            }
+            finally {
+                try {
+                    if (stmt != null) stmt.close();
+                    if (conn != null) conn.close();
+                }
+                catch (SQLException ex) {
+                    System.err.print(ex);
                     JOptionPane.showMessageDialog(parent, "Database error: " + ex.getMessage());
                 }
-                finally {
-                    try {
-                        if (stmt != null) stmt.close();
-                        if (conn != null) conn.close();
-                    }
-                    catch (SQLException ex) {
-                        ex.printStackTrace();
-                        JOptionPane.showMessageDialog(parent, "Database error: " + ex.getMessage());
-                    }
             }
         });
 
